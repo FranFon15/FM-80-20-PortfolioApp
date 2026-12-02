@@ -2,6 +2,17 @@
 
 Optional application for the 2270 Financial Modeling group assignment (Nova SBE, Group AD).
 
+**Moodle group:** AD
+
+| Name | Student number |
+|---|---|
+| Pedro Collares Pereira | 71022 |
+| Francisco Fonseca | 72576 |
+| Afonso Henriques | 72986 |
+| Francisco Gomes | 78008 |
+| Diogo Silva | 62126 |
+| Manuel Clemente | 78316 |
+
 The app backtests a portfolio of **VT** (Vanguard Total World Stock ETF) and **AGG** (iShares Core US
 Aggregate Bond ETF) and compares it with **100% VT** and a **60/40 VT/AGG** portfolio. The user can change:
 
