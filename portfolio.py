@@ -1,7 +1,7 @@
 """Calculations for the 80/20 VT/AGG app.
 
-The backtest and the performance measures are the same as in the group notebook
-(sections 4 and 5), so the app and the notebook give the same numbers.
+The backtest, the performance measures and the Monte Carlo simulation are the same as in the
+group notebook (sections 4, 5 and 9), so the app and the notebook give the same numbers.
 """
 import numpy as np
 import pandas as pd
@@ -41,7 +41,8 @@ def is_rebalance_date(date, freq):
 def backtest(returns, weights, rebalance, tc_bps=0.0, initial_cost=True):
     """Starts with $1 and follows the dollars held in each asset, month by month
     (same logic as the notebook). `weights` is a dict of fixed target weights.
-    Returns a table with the monthly net return, cost and turnover."""
+    Returns (table with the monthly net return, cost and turnover,
+             weights held at the start of each month)."""
     tc = tc_bps / 10_000
     assets = list(weights)
     returns = returns[assets]
@@ -52,11 +53,12 @@ def backtest(returns, weights, rebalance, tc_bps=0.0, initial_cost=True):
     first_cost = tc * value if initial_cost else 0.0
     holdings = w_target * (value - first_cost)
 
-    rows = []
+    rows, held = [], []
     for k in range(len(dates)):
         date = dates[k]
         r = returns.loc[date]
         start_value = holdings.sum()
+        held.append(holdings / start_value)
         holdings = holdings * (1 + r)            # weights drift with prices
         end_value = holdings.sum()
 
@@ -72,7 +74,7 @@ def backtest(returns, weights, rebalance, tc_bps=0.0, initial_cost=True):
         cost_share = cost / end_value + (first_cost / value if k == 0 else 0.0)
         rows.append({"net": net, "cost": cost_share, "turnover": traded / end_value})
 
-    return pd.DataFrame(rows, index=dates)
+    return pd.DataFrame(rows, index=dates), pd.DataFrame(held, index=dates)
 
 
 def performance(r, rb, rf, ppy=PERIODS_PER_YEAR):
@@ -85,16 +87,56 @@ def performance(r, rb, rf, ppy=PERIODS_PER_YEAR):
     cum = (1 + r).cumprod()
     peak = np.maximum(cum.cummax(), 1.0)
     dd = cum / peak - 1
-    ir = active.mean() / active.std() * np.sqrt(ppy) if active.std() > 0 else np.nan
-    te = active.std() * np.sqrt(ppy) if active.std() > 0 else np.nan
+    same = not active.std() > 0                  # benchmark against itself
     return pd.Series({
         "Annualized average return": r.mean() * ppy,
         "CAGR": cum.iloc[-1] ** (ppy / len(r)) - 1,
         "Annualized volatility": r.std() * np.sqrt(ppy),
         "Sharpe ratio": ex.mean() / ex.std() * np.sqrt(ppy),
-        "Annualized alpha": alpha * ppy if active.std() > 0 else np.nan,
+        "Annualized alpha": np.nan if same else alpha * ppy,
         "Beta": beta,
-        "Annualized tracking error": te,
-        "Information ratio": ir,
+        "Annualized tracking error": np.nan if same else active.std() * np.sqrt(ppy),
+        "Information ratio": np.nan if same else active.mean() / active.std() * np.sqrt(ppy),
         "Maximum drawdown": dd.min(),
     })
+
+
+def cumulative(r, start_date):
+    """Value of $1 invested at `start_date` (series starts at 1)."""
+    c = (1 + r).cumprod()
+    return pd.concat([pd.DataFrame(1.0, index=[start_date], columns=c.columns), c])
+
+
+def drawdowns(cum):
+    """Fall from the previous peak (0 at a new high)."""
+    return cum / cum.cummax() - 1
+
+
+def calendar_year_returns(R):
+    """Compounds the monthly returns of each calendar year."""
+    return (1 + R).groupby(R.index.year).prod() - 1
+
+
+def simulate_retirement(mu, sigma, contribution, years, n_sim=10_000, seed=2270):
+    """Monte Carlo as in the notebook (section 9) and Lecture 5:
+    W_t = (W_{t-1} + contribution) * (1 + r_t), r_t ~ N(mu, sigma), independent each year.
+    Vectorized version of the notebook loop: same random numbers, same result.
+    Returns a matrix of wealth at the end of each year (n_sim rows, `years` columns)."""
+    rng = np.random.RandomState(seed)
+    r = rng.normal(mu, sigma, (n_sim, years))
+    paths = np.zeros((n_sim, years))
+    wealth = np.zeros(n_sim)
+    for t in range(years):
+        wealth = (wealth + contribution) * (1 + r[:, t])
+        paths[:, t] = wealth
+    return paths
+
+
+def deterministic_path(mu, contribution, years):
+    """Same plan, but the portfolio earns exactly mu every year."""
+    det = np.zeros(years)
+    wealth = 0.0
+    for t in range(years):
+        wealth = (wealth + contribution) * (1 + mu)
+        det[t] = wealth
+    return det

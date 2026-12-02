@@ -10,9 +10,14 @@ Aggregate Bond ETF) and compares it with **100% VT** and a **60/40 VT/AGG** port
 - the transaction costs (basis points per unit traded),
 - the start and end of the sample.
 
-The app shows the cumulative performance of $1 (all series start at 1) and a table of annualized average
-return, CAGR, volatility, Sharpe ratio, alpha, beta (not annualized), tracking error, information ratio and
-maximum drawdown.
+The app has four tabs:
+
+- **Performance:** cumulative performance of $1 (all series start at 1) and a table of annualized average return,
+  CAGR, volatility, Sharpe ratio, alpha, beta (not annualized), tracking error, information ratio and maximum drawdown.
+- **Risk:** drawdowns, calendar-year returns and the portfolio weights over time.
+- **Retirement simulation:** Monte Carlo simulation of saving for retirement (10,000 simulated lives), where the
+  user can also change the yearly contribution and the starting and retirement ages.
+- **Method:** data, calculations and limitations.
 
 ## Data and method
 
@@ -20,13 +25,16 @@ maximum drawdown.
 - Simple monthly returns in USD; risk-free rate = 13-week T-bill yield (`^IRX`) of the previous month-end ÷ 12.
 - The backtest starts with $1 and follows the dollars held in each fund; weights drift between rebalancing
   dates; costs = basis points × dollars traded. Benchmarks are rebalanced quarterly with no costs.
-- The calculations in `portfolio.py` are the same as in the group's Jupyter notebook (sections 4 and 5).
+- Monte Carlo: yearly returns drawn from a normal distribution with the backtested mean and volatility, as in
+  Lecture 5 (same seed, 2270, as the notebook).
+- The calculations in `portfolio.py` are the same as in the group's Jupyter notebook (sections 4, 5 and 9).
 
 ## Files
 
 - `app.py` — the Streamlit interface
-- `portfolio.py` — data download, backtest and performance measures
+- `portfolio.py` — data download, backtest, performance measures and Monte Carlo simulation
 - `requirements.txt` — Python packages needed
+- `.streamlit/config.toml` — colours and theme of the app
 
 ## Run locally
 
