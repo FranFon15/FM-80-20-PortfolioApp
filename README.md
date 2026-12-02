@@ -36,6 +36,13 @@ The app has four tabs:
 - `requirements.txt` — Python packages needed
 - `.streamlit/config.toml` — colours and theme of the app
 
+## Tests
+
+The `tests` folder checks the calculations (backtest, performance measures, Monte Carlo against the notebook),
+opens the app with different settings to make sure nothing breaks, and compares the results on real data with
+Table 1 of the prospectus. GitHub runs them automatically on every pull request (see the **Actions** tab).
+To run them yourself: `pip install -r requirements.txt pytest` and then `pytest`.
+
 ## Run locally
 
 ```bash
