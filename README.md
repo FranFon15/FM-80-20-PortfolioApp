@@ -2,6 +2,8 @@
 
 Optional application for the 2270 Financial Modeling group assignment (Nova SBE, Group AD).
 
+**▶ Open the app:** https://fm-80-20-portfolioapp-p2njx6t68otnrdlzzcf677.streamlit.app/
+
 **Moodle group:** AD
 
 | Name | Student number |
@@ -63,4 +65,4 @@ streamlit run app.py
 
 ## Deployed app
 
-[Add the Streamlit Community Cloud link here]
+**Live app:** https://fm-80-20-portfolioapp-p2njx6t68otnrdlzzcf677.streamlit.app/
