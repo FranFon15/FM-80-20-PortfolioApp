@@ -16,20 +16,27 @@ Optional application for the 2270 Financial Modeling group assignment (Nova SBE,
 | Manuel Clemente | 78316 |
 
 The app backtests a portfolio of **VT** (Vanguard Total World Stock ETF) and **AGG** (iShares Core US
-Aggregate Bond ETF) and compares it with **100% VT** and a **60/40 VT/AGG** portfolio. The user can change:
+Aggregate Bond ETF) for a 25-year-old US investor saving for retirement, and compares it with **100% VT** and a
+**60/40 VT/AGG** portfolio. The user can change:
 
 - the equity weight (the rest goes to bonds),
 - the rebalancing frequency (monthly, quarterly, annual or never),
 - the transaction costs (basis points per unit traded),
-- the start and end of the sample.
+- the sample period (month-ends, with quick buttons for the last 15, 10 and 5 years),
+- the initial investment, the monthly savings and the retirement-simulation inputs.
 
-The app has four tabs:
+The **Reset** button puts every setting back to the group's strategy (80/20, quarterly, 10 bps, full sample).
 
-- **Performance:** cumulative performance of $1 (all series start at 1) and a table of annualized average return,
-  CAGR, volatility, Sharpe ratio, alpha, beta (not annualized), tracking error, information ratio and maximum drawdown.
-- **Risk:** drawdowns, calendar-year returns and the portfolio weights over time.
-- **Retirement simulation:** Monte Carlo simulation of saving for retirement (10,000 simulated lives), where the
-  user can also change the yearly contribution and the starting and retirement ages.
+The app has six tabs:
+
+- **Strategy:** who the portfolio is for, what it holds and why, and the target vs current allocation.
+- **Performance:** cumulative performance (growth of $1, all series start at 1, or the value of the user's
+  investment), the table of annualized average return, CAGR, volatility, Sharpe ratio, alpha, beta (not annualized),
+  tracking error, information ratio and maximum drawdown, plain-language explanations of every measure, and a
+  rebalancing × transaction costs table (as Table 3 of the prospectus).
+- **Risk:** drawdowns, calendar-year returns (green gain, red loss) and the portfolio weights over time.
+- **Savings plan:** a monthly savings plan on the real backtested history (e.g. $625 a month since 2008).
+- **Retirement simulation:** Monte Carlo simulation of saving for retirement (10,000 simulated lives).
 - **Method:** data, calculations and limitations.
 
 ## Data and method
@@ -45,8 +52,10 @@ The app has four tabs:
 ## Files
 
 - `app.py` — the Streamlit interface
-- `portfolio.py` — data download, backtest, performance measures and Monte Carlo simulation
+- `portfolio.py` — data download, backtest, performance measures, savings plan and Monte Carlo simulation
 - `requirements.txt` — Python packages needed
+- `tests/` — automatic tests (run by GitHub on every push)
+- `preview/screenshots.py` — screenshots of every tab, taken by GitHub on every branch before merging
 - `.streamlit/config.toml` — colours and theme of the app
 
 ## Tests

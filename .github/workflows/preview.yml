@@ -1,0 +1,58 @@
+name: Preview
+
+# On every branch except main: run the app on real data and take a screenshot of every tab,
+# so changes can be seen before the pull request is merged. The screenshots are saved on the branch
+# "screenshots-<branch name>" (open it on GitHub to see them) and as an artifact in the Actions tab.
+on:
+  push:
+    branches-ignore: [main, "screenshots-**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write      # to save the screenshots on a "screenshots-<branch>" branch
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packages
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Start the app
+        run: |
+          streamlit run app.py --server.headless true --server.port 8501 > streamlit.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8501/_stcore/health && break; sleep 2; done
+      - name: Take screenshots
+        run: python preview/screenshots.py http://localhost:8501 screenshots
+      - name: Show the app log
+        if: always()
+        run: cat streamlit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-screenshots
+          path: screenshots/
+      - name: Save the screenshots on a branch
+        run: |
+          B="screenshots-${GITHUB_REF_NAME}"
+          mkdir /tmp/shots && cp screenshots/*.png /tmp/shots/
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan "$B"
+          git rm -rfq .
+          git clean -fdxq          # also remove the log, caches and the screenshots folder
+          cp /tmp/shots/*.png .
+          {
+            echo "# Screenshots of branch \`${GITHUB_REF_NAME}\`"
+            echo
+            echo "Commit ${GITHUB_SHA::7}, real Yahoo Finance data, default settings (the group's strategy)."
+            for f in *.png; do echo; echo "## ${f%.png}"; echo; echo "![${f}](${f})"; done
+          } > README.md
+          git add -A
+          git commit -qm "Screenshots of ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}"
+          git push -f origin "$B"

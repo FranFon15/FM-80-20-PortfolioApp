@@ -114,3 +114,22 @@ def test_load_data_layout(offline_yfinance):
     assert prices_m.index[-1] == pd.Timestamp("2026-10-31")
     assert np.isnan(rf_m.iloc[0])                                    # shifted: rate known at the start of the month
     assert rf_m.dropna().between(0, 0.01).all()                      # monthly rate, not a percentage
+
+
+def test_savings_plan():
+    from portfolio import savings_plan
+    r = pd.Series([0.10, -0.10, 0.0], index=pd.date_range("2020-01-31", periods=3, freq="ME"))
+    value, paid = savings_plan(r, 100)
+    # month 1: 100 * 1.1 = 110; month 2: (110 + 100) * 0.9 = 189; month 3: 189 + 100 = 289
+    assert np.allclose(value, [110, 189, 289])
+    assert list(paid) == [100, 200, 300]
+
+
+def test_end_weights(returns):
+    from portfolio import end_weights
+    out, weights = backtest(returns, {"VT": 0.8, "AGG": 0.2}, None, 0.0, False)
+    w = end_weights(weights, returns.iloc[-1])
+    assert abs(w.sum() - 1) < 1e-12
+    # buy-and-hold: end weights = initial dollars grown with each asset's total return
+    dollars = pd.Series({"VT": 0.8, "AGG": 0.2}) * (1 + returns).prod()
+    assert np.allclose(w, dollars / dollars.sum())
