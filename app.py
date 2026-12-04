@@ -43,26 +43,38 @@ except Exception as e:                                  # network or Yahoo Finan
     st.stop()
 
 # ======================= Sidebar: user assumptions =======================
+first_month = prices_m.index[0].date()
+last_month = prices_m.index[-1].date()
+
+# The group's strategy. Every setting lives in st.session_state under its key, so the reset button
+# can put all widgets (sidebar and simulation tab) back to these values.
+DEFAULTS = {"equity": 80, "freq": "Quarterly", "tc": 10, "start": first_month, "end": last_month,
+            "contribution": 7_500, "start_age": 25, "retire_age": 65}
+for _k, _v in DEFAULTS.items():
+    st.session_state.setdefault(_k, _v)
+
+
+def reset_to_group_strategy():
+    """Runs before the widgets are drawn, so the widgets show the reset values."""
+    for k, v in DEFAULTS.items():
+        st.session_state[k] = v
+
+
 st.sidebar.title("Assumptions")
-equity_pct = st.sidebar.slider("Equity weight (VT)", 0, 100, 80, step=5, format="%d%%", key="equity",
+equity_pct = st.sidebar.slider("Equity weight (VT)", 0, 100, step=5, format="%d%%", key="equity",
                                help="The rest is invested in US bonds (AGG). The group's strategy is 80%.")
 st.sidebar.caption(f"Portfolio: **{equity_pct}% VT · {100 - equity_pct}% AGG**")
 freq_label = st.sidebar.radio("Rebalancing", ["Monthly", "Quarterly", "Annual", "Never (buy-and-hold)"],
-                              index=1, key="freq", help="How often the portfolio is traded back to the target weights.")
+                              key="freq", help="How often the portfolio is traded back to the target weights.")
 FREQ = {"Monthly": "M", "Quarterly": "Q", "Annual": "A", "Never (buy-and-hold)": None}[freq_label]
-tc_bps = st.sidebar.slider("Transaction costs (bps per unit traded)", 0, 100, 10, step=5, key="tc",
+tc_bps = st.sidebar.slider("Transaction costs (bps per unit traded)", 0, 100, step=5, key="tc",
                            help="1 basis point = 0.01%. Charged on the initial purchase and at each rebalancing.")
 
-first_month = prices_m.index[0].date()
-last_month = prices_m.index[-1].date()
 st.sidebar.markdown("**Sample period**")
-start_date = st.sidebar.date_input("Start ($1 invested at this month-end)", first_month,
+start_date = st.sidebar.date_input("Start ($1 invested at this month-end)",
                                    min_value=first_month, max_value=last_month, key="start")
-end_date = st.sidebar.date_input("End", last_month, min_value=first_month, max_value=last_month, key="end")
-if st.sidebar.button("Reset to the group's strategy", use_container_width=True):
-    for key in list(st.session_state.keys()):
-        del st.session_state[key]
-    st.rerun()
+end_date = st.sidebar.date_input("End", min_value=first_month, max_value=last_month, key="end")
+st.sidebar.button("Reset to the group's strategy", use_container_width=True, on_click=reset_to_group_strategy)
 
 # ======================= Sample and backtests =======================
 prices = prices_m.loc[pd.Timestamp(start_date) + pd.offsets.MonthEnd(0):
@@ -220,9 +232,12 @@ with tab_mc:
     st.caption("As in the group notebook: yearly returns drawn from a normal distribution with the backtested "
                "average return and volatility (monthly × 12 and × √12), contributions at the start of each year.")
     a1, a2, a3 = st.columns(3)
-    contribution = a1.number_input("Yearly contribution ($)", 500, 50_000, 7_500, step=500)
-    start_age = a2.number_input("Starting age", 18, 60, 25)
-    retire_age = a3.number_input("Retirement age", int(start_age) + 5, 75, max(65, int(start_age) + 5))
+    contribution = a1.number_input("Yearly contribution ($)", 500, 50_000, step=500, key="contribution")
+    start_age = a2.number_input("Starting age", 18, 60, key="start_age")
+    retire_age = a3.number_input("Retirement age", 23, 75, key="retire_age")
+    if retire_age < start_age + 5:
+        st.warning("The retirement age must be at least 5 years after the starting age.")
+        st.stop()
     years = int(retire_age - start_age)
     inflation = 0.025
 
