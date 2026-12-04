@@ -158,3 +158,16 @@ def test_header_change_vs_benchmark_has_the_sign_first(offline_yfinance):
     at = open_app()
     delta = next(m.delta for m in at.metric if m.label.endswith("became"))
     assert delta[0] in "+-" and delta[1] == "$", delta
+
+
+def test_strategy_text_follows_the_settings(offline_yfinance):
+    """The mix line and the rule describe the chosen weights and rebalancing, not always 80/20 quarterly."""
+    at = open_app()
+    at.slider(key="equity").set_value(70)
+    at.radio(key="freq").set_value("Never (buy-and-hold)")
+    at.run()
+    assert_ok(at)
+    text = " ".join(m.value for m in at.markdown)
+    assert "70% global stocks" in text and "never rebalanced (buy-and-hold)" in text
+    assert "70/30 weights, bought once and never traded back" in text
+    assert "every quarter" not in text
