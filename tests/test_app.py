@@ -67,10 +67,10 @@ def test_app_runs_with_other_settings(offline_yfinance, settings):
 @pytest.mark.parametrize("label, months", [("Max", None), ("15Y", 180), ("10Y", 120), ("5Y", 60)])
 def test_period_buttons(offline_yfinance, label, months):
     at = open_app()
-    first, last = at.select_slider(key="period").value
+    first, last = at.selectbox(key="start").value, at.selectbox(key="end").value
     button(at, label).click().run()
     assert_ok(at)
-    start, end = at.select_slider(key="period").value
+    start, end = at.selectbox(key="start").value, at.selectbox(key="end").value
     assert end == last
     if months is None:
         assert start == first
@@ -80,8 +80,7 @@ def test_period_buttons(offline_yfinance, label, months):
 
 def test_too_short_period_shows_a_message(offline_yfinance):
     at = open_app()
-    months = at.select_slider(key="period").options
-    at.select_slider(key="period").set_range(months[0], months[5])
+    at.selectbox(key="end").set_value(at.selectbox(key="start").value.replace(year=2009))
     at.run()
     assert any("at least 24 months" in e.value for e in at.error)
 
@@ -91,7 +90,7 @@ def test_reset_button_restores_the_group_strategy(offline_yfinance):
     at = open_app()
     defaults = {"equity": 80, "freq": "Quarterly", "tc": 10, "amount": 10_000, "show": "Growth of $1",
                 "monthly": 625, "contribution": 7_500, "start_age": 25, "retire_age": 65,
-                "period": at.select_slider(key="period").value}
+                "start": at.selectbox(key="start").value, "end": at.selectbox(key="end").value}
 
     at.slider(key="equity").set_value(40)
     at.radio(key="freq").set_value("Monthly")
@@ -109,7 +108,7 @@ def test_reset_button_restores_the_group_strategy(offline_yfinance):
     button(at, "Reset").click().run()
     assert_ok(at)
     for k, widget in [("equity", at.slider), ("tc", at.slider), ("freq", at.radio), ("show", at.radio),
-                      ("period", at.select_slider), ("amount", at.number_input), ("monthly", at.number_input),
+                      ("start", at.selectbox), ("end", at.selectbox), ("amount", at.number_input), ("monthly", at.number_input),
                       ("contribution", at.number_input), ("start_age", at.number_input),
                       ("retire_age", at.number_input)]:
         assert widget(key=k).value == defaults[k], k
@@ -135,8 +134,8 @@ def test_reset_brings_back_every_number(offline_yfinance):
     at.slider(key="equity").set_value(30)
     at.radio(key="freq").set_value("Never (buy-and-hold)")
     at.slider(key="tc").set_value(90)
-    months = at.select_slider(key="period").options
-    at.select_slider(key="period").set_range(months[40], months[150])
+    at.selectbox(key="start").set_value(at.selectbox(key="start").value.replace(year=2012))
+    at.selectbox(key="end").set_value(at.selectbox(key="end").value.replace(year=2021))
     at.number_input(key="amount").set_value(1_000)
     at.number_input(key="monthly").set_value(100)
     at.number_input(key="contribution").set_value(20_000)

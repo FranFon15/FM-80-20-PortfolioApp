@@ -50,7 +50,7 @@ first_month, last_month = MONTHS[0], MONTHS[-1]
 
 # The group's strategy. Every setting lives in st.session_state under its key, so the reset button
 # can put all widgets back to these values.
-DEFAULTS = {"equity": 80, "freq": "Quarterly", "tc": 10, "period": (first_month, last_month),
+DEFAULTS = {"equity": 80, "freq": "Quarterly", "tc": 10, "start": first_month, "end": last_month,
             "amount": 10_000, "show": "Growth of $1", "monthly": 625,
             "contribution": 7_500, "start_age": 25, "retire_age": 65}
 for _k, _v in DEFAULTS.items():
@@ -70,7 +70,8 @@ def reset_to_group_strategy():
 def set_last_years(n_years):
     """Quick period buttons: the last n years of the sample (or the full sample if None)."""
     start = first_month if n_years is None else MONTHS[max(0, len(MONTHS) - 1 - 12 * n_years)]
-    st.session_state["period"] = (start, last_month)
+    st.session_state["start"] = start
+    st.session_state["end"] = last_month
 
 
 # ======================= Sidebar =======================
@@ -90,9 +91,10 @@ b1.button("Max", on_click=set_last_years, args=(None,), use_container_width=True
 b2.button("15Y", on_click=set_last_years, args=(15,), use_container_width=True)
 b3.button("10Y", on_click=set_last_years, args=(10,), use_container_width=True)
 b4.button("5Y", on_click=set_last_years, args=(5,), use_container_width=True)
-start_date, end_date = st.sidebar.select_slider(
-    "From – to (month-ends)", options=MONTHS, key="period", format_func=lambda d: f"{d:%b %Y}",
-    help="$1 is invested at the end of the first month; the first return is the next month's.")
+f1, f2 = st.sidebar.columns(2)
+start_date = f1.selectbox("From", MONTHS, key="start", format_func=lambda d: f"{d:%b %Y}",
+                          help="$1 is invested at the end of this month; the first return is the next month's.")
+end_date = f2.selectbox("To", MONTHS, key="end", format_func=lambda d: f"{d:%b %Y}")
 
 st.sidebar.markdown("**Your money**")
 amount = st.sidebar.number_input("Initial investment ($)", 100, 10_000_000, step=1_000, key="amount",
