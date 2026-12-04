@@ -6,6 +6,13 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import importlib
+
+import portfolio
+
+# Streamlit Cloud can keep an old copy of portfolio.py in memory after an update;
+# reloading it makes sure the app always uses the version in the repository.
+importlib.reload(portfolio)
 from portfolio import (BONDS, PERIODS_PER_YEAR, STOCKS, backtest, calendar_year_returns, cumulative,
                        deterministic_path, drawdowns, end_weights, load_data, performance, savings_plan,
                        simulate_retirement)
