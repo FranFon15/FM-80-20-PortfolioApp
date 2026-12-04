@@ -65,7 +65,7 @@ def test_app_runs_with_other_settings(offline_yfinance, settings):
     assert_ok(at)
 
 
-@pytest.mark.parametrize("label, months", [("Max", None), ("15Y", 180), ("10Y", 120), ("5Y", 60)])
+@pytest.mark.parametrize("label, months", [("All", None), ("15Y", 180), ("10Y", 120), ("5Y", 60)])
 def test_period_buttons(offline_yfinance, label, months):
     at = open_app()
     first, last = at.selectbox(key="start").value, at.selectbox(key="end").value
@@ -151,3 +151,10 @@ def test_reset_brings_back_every_number(offline_yfinance):
     after = snapshot(at)
     for part in before:
         assert after[part] == before[part], part
+
+
+def test_header_change_vs_benchmark_has_the_sign_first(offline_yfinance):
+    """'-$6,638', not '$-6,638', so Streamlit shows a red down arrow for a shortfall."""
+    at = open_app()
+    delta = next(m.delta for m in at.metric if m.label.endswith("became"))
+    assert delta[0] in "+-" and delta[1] == "$", delta

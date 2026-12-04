@@ -87,7 +87,7 @@ tc_bps = st.sidebar.slider("Transaction costs (bps per unit traded)", 0, 100, st
 
 st.sidebar.markdown("**Sample period**")
 b1, b2, b3, b4 = st.sidebar.columns(4)
-b1.button("Max", on_click=set_last_years, args=(None,), use_container_width=True)
+b1.button("All", on_click=set_last_years, args=(None,), use_container_width=True)
 b2.button("15Y", on_click=set_last_years, args=(15,), use_container_width=True)
 b3.button("10Y", on_click=set_last_years, args=(10,), use_container_width=True)
 b4.button("5Y", on_click=set_last_years, args=(5,), use_container_width=True)
@@ -139,6 +139,11 @@ def money(x):
     return f"${x:,.0f}"
 
 
+def money_delta(x):
+    """Signed amount with the sign first ('-$6,638'), so Streamlit colours the change correctly."""
+    return f"{'-' if x < 0 else '+'}${abs(x):,.0f}"
+
+
 def style(fig, height, yformat=None, **layout):
     fig.update_layout(height=height, margin=dict(l=10, r=10, t=30, b=10), hovermode="x unified",
                       legend=dict(orientation="h", y=1.1, x=0), plot_bgcolor="white", **layout)
@@ -174,7 +179,7 @@ st.markdown(
 
 m1, m2, m3, m4, m5 = st.columns(5)
 m1.metric(f"{money(amount)} became", money(amount * cum[STRAT].iloc[-1]),
-          f"{money(amount * (cum[STRAT].iloc[-1] - cum[MAIN_BENCH].iloc[-1]))} vs 100% VT",
+          f"{money_delta(amount * (cum[STRAT].iloc[-1] - cum[MAIN_BENCH].iloc[-1]))} vs 100% VT",
           help=f"Value at the end of the sample of {money(amount)} invested at the start, after costs.")
 m2.metric("CAGR", pct(p["CAGR"]), f"{(p['CAGR'] - b['CAGR']) * 100:+.1f} pp vs 100% VT",
           help="Compound annual growth rate: the steady yearly return that turns the starting value into the "
@@ -369,7 +374,7 @@ with tab_risk:
 # ======================= Savings plan tab =======================
 with tab_plan:
     st.subheader("A monthly savings plan, on real history")
-    monthly = st.number_input("Invested every month ($)", 25, 10_000, step=25, key="monthly",
+    monthly = st.columns([1, 2])[0].number_input("Invested every month ($)", 25, 10_000, step=25, key="monthly",
                               help="$625 a month is about $7,500 a year, the 2026 IRA contribution limit.")
     st.caption(f"If the client had invested {money(monthly)} at the start of every month from "
                f"{returns.index[0]:%b %Y} to {returns.index[-1]:%b %Y}, using the backtested monthly returns. "
@@ -425,14 +430,15 @@ with tab_mc:
     k1, k2, k3, k4 = st.columns(4)
     deflator = (1 + inflation) ** years
     k1.metric("Median at retirement", f"${np.median(final) / 1e6:,.2f}M",
-              f"${np.median(final) / deflator / 1e6:,.2f}M in today's dollars", delta_color="off",
-              help="Half of the simulated lives end above this, half below. Today's dollars assume 2.5% inflation.")
+              help="Half of the simulated lives end above this, half below.")
     k2.metric("Bad case (5th percentile)", f"${np.percentile(final, 5) / 1e6:,.2f}M",
-              f"${np.percentile(final, 5) / deflator / 1e6:,.2f}M in today's dollars", delta_color="off",
               help="Only 1 in 20 simulated lives ends below this.")
     k3.metric("Good case (95th percentile)", f"${np.percentile(final, 95) / 1e6:,.2f}M",
-              f"${np.percentile(final, 95) / deflator / 1e6:,.2f}M in today's dollars", delta_color="off")
+              help="Only 1 in 20 simulated lives ends above this.")
     k4.metric("Total contributed", f"${contribution * years / 1e6:,.2f}M")
+    st.caption(f"In today's dollars (2.5% inflation a year over {years} years): median "
+               f"${np.median(final) / deflator / 1e6:,.2f}M, bad case ${np.percentile(final, 5) / deflator / 1e6:,.2f}M, "
+               f"good case ${np.percentile(final, 95) / deflator / 1e6:,.2f}M.")
 
     fig = go.Figure()
     p5, p25, p50, p75, p95 = (np.percentile(paths, q, axis=0) / 1e6 for q in (5, 25, 50, 75, 95))

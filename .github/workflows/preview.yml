@@ -45,6 +45,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout --orphan "$B"
           git rm -rfq .
+          git clean -fdxq          # also remove the log, caches and the screenshots folder
           cp /tmp/shots/*.png .
           {
             echo "# Screenshots of branch \`${GITHUB_REF_NAME}\`"
