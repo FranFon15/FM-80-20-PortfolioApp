@@ -39,7 +39,7 @@ with sync_playwright() as p:
     # Buy-and-hold at the group's weights: shows how far the weights drift without rebalancing
     page.get_by_text("Reset to the group").click()
     page.wait_for_timeout(5_000)
-    page.get_by_text("Never (buy-and-hold)").click()
+    page.get_by_test_id("stSidebarUserContent").get_by_text("Never (buy-and-hold)").click()
     page.wait_for_timeout(6_000)
     page.get_by_role("tab", name="Strategy").click()
     page.wait_for_timeout(4_000)
