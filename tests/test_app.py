@@ -8,28 +8,38 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
+TABS = ["Strategy", "Performance", "Risk", "Savings plan", "Retirement simulation", "Method"]
 
 
-def run_app(**settings):
+def open_app():
     at = AppTest.from_file(APP, default_timeout=120)
     at.run()
-    for key, value in settings.items():
-        widget = at.slider(key=key) if key in ("equity", "tc") else at.radio(key=key)
-        widget.set_value(value)
-    if settings:
-        at.run()
     return at
 
 
-def test_app_runs_with_default_settings(offline_yfinance):
-    at = run_app()
+def button(at, label):
+    return next(b for b in at.button if label in b.label)
+
+
+def assert_ok(at):
     assert not at.exception, at.exception
     assert not at.error, [e.value for e in at.error]
-    assert at.title[0].value == "Global Growth 80/20 Portfolio"
+
+
+def test_app_runs_with_default_settings(offline_yfinance):
+    at = open_app()
+    assert_ok(at)
+    assert at.title[0].value == "Global Growth Portfolio"
     labels = [m.label for m in at.metric]
-    for label in ("CAGR", "Volatility", "Sharpe ratio", "Maximum drawdown", "Median at retirement"):
-        assert label in labels
-    assert len(at.tabs) == 4
+    for label in ("CAGR", "Volatility", "Sharpe ratio", "Maximum drawdown", "Median at retirement",
+                  "Total paid in", "Average annual turnover"):
+        assert label in labels, label
+    assert "$10,000 became" in labels                      # initial investment used in the header
+    assert len(at.tabs) == len(TABS)
+    for name, tab in zip(TABS, at.tabs):
+        assert name in tab.label
+    assert len(at.dataframe) == 2                          # performance table + rebalancing/costs table
+    assert any("80% global stocks" in m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("settings", [
@@ -38,47 +48,80 @@ def test_app_runs_with_default_settings(offline_yfinance):
     {"equity": 60, "freq": "Monthly"},
     {"equity": 80, "freq": "Annual", "tc": 50},
     {"freq": "Never (buy-and-hold)", "tc": 0},
+    {"show": "My investment", "amount": 250_000},
+    {"monthly": 1_000, "contribution": 12_000, "start_age": 35, "retire_age": 67},
 ])
 def test_app_runs_with_other_settings(offline_yfinance, settings):
-    at = run_app(**settings)
-    assert not at.exception, at.exception
-    assert not at.error, [e.value for e in at.error]
+    at = open_app()
+    for k, v in settings.items():
+        if k in ("equity", "tc"):
+            at.slider(key=k).set_value(v)
+        elif k in ("freq", "show"):
+            at.radio(key=k).set_value(v)
+        else:
+            at.number_input(key=k).set_value(v)
+    at.run()
+    assert_ok(at)
+
+
+@pytest.mark.parametrize("label, months", [("Max", None), ("15Y", 180), ("10Y", 120), ("5Y", 60)])
+def test_period_buttons(offline_yfinance, label, months):
+    at = open_app()
+    first, last = at.select_slider(key="period").value
+    button(at, label).click().run()
+    assert_ok(at)
+    start, end = at.select_slider(key="period").value
+    assert end == last
+    if months is None:
+        assert start == first
+    else:
+        assert (end.year - start.year) * 12 + end.month - start.month == months
+
+
+def test_too_short_period_shows_a_message(offline_yfinance):
+    at = open_app()
+    months = at.select_slider(key="period").options
+    at.select_slider(key="period").set_range(months[0], months[5])
+    at.run()
+    assert any("at least 24 months" in e.value for e in at.error)
 
 
 def test_reset_button_restores_the_group_strategy(offline_yfinance):
-    """Every widget (sidebar and simulation tab) must show the group's strategy again after a reset."""
-    import datetime as dt
-    at = AppTest.from_file(APP, default_timeout=120)
-    at.run()
-    defaults = {"equity": 80, "freq": "Quarterly", "tc": 10, "contribution": 7_500, "start_age": 25,
-                "retire_age": 65, "start": at.date_input(key="start").value, "end": at.date_input(key="end").value}
+    """Every widget must show the group's strategy again after a reset."""
+    at = open_app()
+    defaults = {"equity": 80, "freq": "Quarterly", "tc": 10, "amount": 10_000, "show": "Growth of $1",
+                "monthly": 625, "contribution": 7_500, "start_age": 25, "retire_age": 65,
+                "period": at.select_slider(key="period").value}
 
-    # change everything
     at.slider(key="equity").set_value(40)
     at.radio(key="freq").set_value("Monthly")
     at.slider(key="tc").set_value(65)
-    at.date_input(key="start").set_value(dt.date(2016, 6, 15))
+    at.number_input(key="amount").set_value(50_000)
+    at.radio(key="show").set_value("My investment")
+    at.number_input(key="monthly").set_value(900)
     at.number_input(key="contribution").set_value(10_000)
     at.number_input(key="start_age").set_value(30)
     at.run()
-    assert not at.exception, at.exception
+    button(at, "10Y").click().run()
+    assert_ok(at)
     assert at.slider(key="equity").value == 40
 
-    at.button[0].click().run()
-    assert not at.exception, at.exception
-    for key, widget in [("equity", at.slider), ("tc", at.slider), ("freq", at.radio),
-                        ("start", at.date_input), ("end", at.date_input), ("contribution", at.number_input),
-                        ("start_age", at.number_input), ("retire_age", at.number_input)]:
-        assert widget(key=key).value == defaults[key], key
+    button(at, "Reset").click().run()
+    assert_ok(at)
+    for k, widget in [("equity", at.slider), ("tc", at.slider), ("freq", at.radio), ("show", at.radio),
+                      ("period", at.select_slider), ("amount", at.number_input), ("monthly", at.number_input),
+                      ("contribution", at.number_input), ("start_age", at.number_input),
+                      ("retire_age", at.number_input)]:
+        assert widget(key=k).value == defaults[k], k
     # the text under the slider must agree with the slider
     assert any("80% VT · 20% AGG" in c.value for c in at.caption)
 
 
 def snapshot(at):
-    """Every number the user sees: metric cards, table, captions and the interpretation box."""
+    """Every number the user sees: metric cards, tables, captions and texts."""
     return {
         "metrics": [(m.label, m.value, m.delta) for m in at.metric],
-        "table": at.dataframe[0].value.to_dict(),
+        "tables": [d.value.to_dict() for d in at.dataframe],
         "captions": [c.value for c in at.caption],
         "text": [m.value for m in at.markdown],
     }
@@ -86,25 +129,25 @@ def snapshot(at):
 
 def test_reset_brings_back_every_number(offline_yfinance):
     """After changing everything and pressing reset, the app must show exactly what it showed at the start."""
-    import datetime as dt
-    at = AppTest.from_file(APP, default_timeout=120)
-    at.run()
+    at = open_app()
     before = snapshot(at)
 
     at.slider(key="equity").set_value(30)
     at.radio(key="freq").set_value("Never (buy-and-hold)")
     at.slider(key="tc").set_value(90)
-    at.date_input(key="start").set_value(dt.date(2012, 1, 31))
-    at.date_input(key="end").set_value(dt.date(2020, 12, 31))
+    months = at.select_slider(key="period").options
+    at.select_slider(key="period").set_range(months[40], months[150])
+    at.number_input(key="amount").set_value(1_000)
+    at.number_input(key="monthly").set_value(100)
     at.number_input(key="contribution").set_value(20_000)
     at.number_input(key="start_age").set_value(40)
     at.number_input(key="retire_age").set_value(70)
     at.run()
-    assert not at.exception, at.exception
+    assert_ok(at)
     assert snapshot(at) != before                     # the changes really changed the numbers
 
-    at.button[0].click().run()
-    assert not at.exception, at.exception
+    button(at, "Reset").click().run()
+    assert_ok(at)
     after = snapshot(at)
     for part in before:
         assert after[part] == before[part], part

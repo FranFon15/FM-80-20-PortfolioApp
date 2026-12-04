@@ -140,3 +140,22 @@ def deterministic_path(mu, contribution, years):
         wealth = (wealth + contribution) * (1 + mu)
         det[t] = wealth
     return det
+
+
+def savings_plan(r, monthly):
+    """Historical savings plan: `monthly` dollars invested at the start of every month, then the
+    month's return is earned. Returns (portfolio value, total paid in) at the end of each month."""
+    value, paid = 0.0, 0.0
+    values, paid_in = [], []
+    for ret in r:
+        value = (value + monthly) * (1 + ret)
+        paid += monthly
+        values.append(value)
+        paid_in.append(paid)
+    return pd.Series(values, index=r.index), pd.Series(paid_in, index=r.index)
+
+
+def end_weights(weights, last_returns):
+    """Weights at the end of the sample: the weights held in the last month, after that month's drift."""
+    dollars = weights.iloc[-1] * (1 + last_returns[weights.columns])
+    return dollars / dollars.sum()
