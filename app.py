@@ -171,10 +171,17 @@ def key(name):
     return f"{name}_{st.session_state.view}"
 
 
+REBAL_PHRASE = {"Monthly": "rebalanced monthly", "Quarterly": "rebalanced quarterly",
+                "Annual": "rebalanced annually", "Never (buy-and-hold)": "never rebalanced (buy-and-hold)"}
+RULE_PHRASE = {"Monthly": "traded back to target at the end of every month",
+               "Quarterly": "traded back to target at the end of every quarter",
+               "Annual": "traded back to target at the end of every year",
+               "Never (buy-and-hold)": "bought once and never traded back (buy-and-hold)"}
+
 # ======================= Header =======================
 st.title("Global Growth Portfolio")
 st.markdown(f"<div class='mix'>{equity_pct}% global stocks (VT) · {100 - equity_pct}% US bonds (AGG) · "
-            f"rebalanced {FREQ_NAME[freq_label]}</div>", unsafe_allow_html=True)
+            f"{REBAL_PHRASE[freq_label]}</div>", unsafe_allow_html=True)
 st.markdown(
     f"A long-term retirement portfolio for a **25-year-old US investor** with a 40-year horizon. "
     f"Change the assumptions on the left and compare the result with **{MAIN_BENCH}** and a **{SECOND_BENCH}** "
@@ -226,12 +233,12 @@ with tab_strat:
   the bad years easier to sit through, so the client keeps investing.
 """)
         st.subheader("What does it hold, and why?")
-        st.markdown("""
+        st.markdown(f"""
 - **VT – Vanguard Total World Stock ETF:** about 10,000 companies in developed and emerging markets in a single,
   low-cost fund. The growth engine of the portfolio.
 - **AGG – iShares Core US Aggregate Bond ETF:** US government, mortgage and investment-grade corporate bonds,
   in US dollars. The cushion when stock markets fall.
-- **Rule:** fixed 80/20 weights, traded back to target at the end of every quarter. No forecasting,
+- **Rule:** {equity_pct}/{100 - equity_pct} weights, {RULE_PHRASE[freq_label]}. No forecasting,
   only information available at the time.
 """)
     with right:

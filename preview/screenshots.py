@@ -23,4 +23,26 @@ with sync_playwright() as p:
             page.wait_for_timeout(1_000)
         page.screenshot(path=str(OUT / f"{i}_{name.replace(' ', '_').lower()}.png"))
         print("saved", name)
+
+    # A user changing an assumption (for the prospectus): equity weight 80% -> 70%, Performance tab
+    page.set_viewport_size({"width": 1440, "height": 1250})
+    page.get_by_role("slider").first.focus()
+    for _ in range(2):                                # the slider moves in steps of 5%
+        page.keyboard.press("ArrowLeft")
+        page.wait_for_timeout(500)
+    page.wait_for_timeout(6_000)
+    page.get_by_role("tab", name="Performance").click()
+    page.wait_for_timeout(4_000)
+    page.screenshot(path=str(OUT / "7_changed_equity_weight.png"))
+    print("saved changed assumption")
+
+    # Buy-and-hold at the group's weights: shows how far the weights drift without rebalancing
+    page.get_by_text("Reset to the group").click()
+    page.wait_for_timeout(5_000)
+    page.get_by_test_id("stSidebarUserContent").get_by_text("Never (buy-and-hold)").click()
+    page.wait_for_timeout(6_000)
+    page.get_by_role("tab", name="Strategy").click()
+    page.wait_for_timeout(4_000)
+    page.screenshot(path=str(OUT / "8_buy_and_hold.png"))
+    print("saved buy-and-hold")
     browser.close()
