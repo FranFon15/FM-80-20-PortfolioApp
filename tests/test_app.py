@@ -18,7 +18,8 @@ def open_app():
 
 
 def button(at, label):
-    return next(b for b in at.button if label in b.label)
+    """The button whose label is exactly `label` (or ends with it, for '↺ Reset ...')."""
+    return next(b for b in at.button if b.label == label or b.label.endswith(label) and label == "Reset to the group's strategy")
 
 
 def assert_ok(at):
@@ -105,7 +106,7 @@ def test_reset_button_restores_the_group_strategy(offline_yfinance):
     assert_ok(at)
     assert at.slider(key="equity").value == 40
 
-    button(at, "Reset").click().run()
+    button(at, "Reset to the group's strategy").click().run()
     assert_ok(at)
     for k, widget in [("equity", at.slider), ("tc", at.slider), ("freq", at.radio), ("show", at.radio),
                       ("start", at.selectbox), ("end", at.selectbox), ("amount", at.number_input), ("monthly", at.number_input),
@@ -145,7 +146,7 @@ def test_reset_brings_back_every_number(offline_yfinance):
     assert_ok(at)
     assert snapshot(at) != before                     # the changes really changed the numbers
 
-    button(at, "Reset").click().run()
+    button(at, "Reset to the group's strategy").click().run()
     assert_ok(at)
     after = snapshot(at)
     for part in before:
