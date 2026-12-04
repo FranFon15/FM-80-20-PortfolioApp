@@ -43,26 +43,42 @@ except Exception as e:                                  # network or Yahoo Finan
     st.stop()
 
 # ======================= Sidebar: user assumptions =======================
+first_month = prices_m.index[0].date()
+last_month = prices_m.index[-1].date()
+
+# The group's strategy. Every setting lives in st.session_state under its key, so the reset button
+# can put all widgets (sidebar and simulation tab) back to these values.
+DEFAULTS = {"equity": 80, "freq": "Quarterly", "tc": 10, "start": first_month, "end": last_month,
+            "contribution": 7_500, "start_age": 25, "retire_age": 65}
+for _k, _v in DEFAULTS.items():
+    st.session_state.setdefault(_k, _v)
+# "view" changes at every reset: charts and tables get new keys, so zoom, hidden legend items
+# and table sorting also go back to the start
+st.session_state.setdefault("view", 0)
+
+
+def reset_to_group_strategy():
+    """Runs before the widgets are drawn, so the widgets show the reset values."""
+    for k, v in DEFAULTS.items():
+        st.session_state[k] = v
+    st.session_state["view"] += 1
+
+
 st.sidebar.title("Assumptions")
-equity_pct = st.sidebar.slider("Equity weight (VT)", 0, 100, 80, step=5, format="%d%%", key="equity",
+equity_pct = st.sidebar.slider("Equity weight (VT)", 0, 100, step=5, format="%d%%", key="equity",
                                help="The rest is invested in US bonds (AGG). The group's strategy is 80%.")
 st.sidebar.caption(f"Portfolio: **{equity_pct}% VT · {100 - equity_pct}% AGG**")
 freq_label = st.sidebar.radio("Rebalancing", ["Monthly", "Quarterly", "Annual", "Never (buy-and-hold)"],
-                              index=1, key="freq", help="How often the portfolio is traded back to the target weights.")
+                              key="freq", help="How often the portfolio is traded back to the target weights.")
 FREQ = {"Monthly": "M", "Quarterly": "Q", "Annual": "A", "Never (buy-and-hold)": None}[freq_label]
-tc_bps = st.sidebar.slider("Transaction costs (bps per unit traded)", 0, 100, 10, step=5, key="tc",
+tc_bps = st.sidebar.slider("Transaction costs (bps per unit traded)", 0, 100, step=5, key="tc",
                            help="1 basis point = 0.01%. Charged on the initial purchase and at each rebalancing.")
 
-first_month = prices_m.index[0].date()
-last_month = prices_m.index[-1].date()
 st.sidebar.markdown("**Sample period**")
-start_date = st.sidebar.date_input("Start ($1 invested at this month-end)", first_month,
+start_date = st.sidebar.date_input("Start ($1 invested at this month-end)",
                                    min_value=first_month, max_value=last_month, key="start")
-end_date = st.sidebar.date_input("End", last_month, min_value=first_month, max_value=last_month, key="end")
-if st.sidebar.button("Reset to the group's strategy", use_container_width=True):
-    for key in list(st.session_state.keys()):
-        del st.session_state[key]
-    st.rerun()
+end_date = st.sidebar.date_input("End", min_value=first_month, max_value=last_month, key="end")
+st.sidebar.button("Reset to the group's strategy", use_container_width=True, on_click=reset_to_group_strategy)
 
 # ======================= Sample and backtests =======================
 prices = prices_m.loc[pd.Timestamp(start_date) + pd.offsets.MonthEnd(0):
@@ -149,7 +165,7 @@ tab_perf, tab_risk, tab_mc, tab_about = st.tabs(["📈 Performance", "🛡️ Ri
 with tab_perf:
     st.subheader("Cumulative performance")
     st.caption("Value of $1 invested at the start; all series start at 1. Hover to read the values.")
-    st.plotly_chart(line_chart(cum, "Value of $1", yformat="$.2f"), use_container_width=True)
+    st.plotly_chart(line_chart(cum, "Value of $1", yformat="$.2f"), use_container_width=True, key=f"chart_cumulative_{st.session_state.view}")
 
     st.subheader("Performance measures")
     rows = {
@@ -164,7 +180,7 @@ with tab_perf:
             table.loc[row, c] = "–" if pd.isna(v) else (f"{v:.{d}%}" if kind == "pct" else f"{v:.{d}f}")
     st.dataframe(
         table.style.set_properties(subset=[STRAT], **{"background-color": "#eef4fa", "font-weight": "bold"}),
-        use_container_width=True,
+        use_container_width=True, key=f"table_performance_{st.session_state.view}",
     )
     st.caption(f"Alpha, beta, tracking error and information ratio against {MAIN_BENCH}. "
                "Means × 12, volatilities × √12; beta is not annualized. Risk-free rate: 13-week T-bill (^IRX). "
@@ -184,7 +200,7 @@ with tab_perf:
 with tab_risk:
     st.subheader("Drawdowns")
     st.caption("How far each portfolio was below its previous peak.")
-    st.plotly_chart(line_chart(dd, "Drawdown", yformat=".0%", height=360), use_container_width=True)
+    st.plotly_chart(line_chart(dd, "Drawdown", yformat=".0%", height=360), use_container_width=True, key=f"chart_drawdown_{st.session_state.view}")
 
     st.subheader("Calendar-year returns")
     annual = calendar_year_returns(R)
@@ -194,7 +210,7 @@ with tab_risk:
     fig.update_layout(barmode="group", height=380, margin=dict(l=10, r=10, t=30, b=10),
                       legend=dict(orientation="h", y=1.1, x=0), plot_bgcolor="white", yaxis_tickformat=".0%")
     fig.update_yaxes(gridcolor="#eceff3")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, key=f"chart_calendar_{st.session_state.view}")
     first_full = returns.index[0].year if returns.index[0].month == 1 else returns.index[0].year + 1
     last_full = returns.index[-1].year if returns.index[-1].month == 12 else returns.index[-1].year - 1
     full_years = annual.loc[first_full:last_full, STRAT] if last_full >= first_full else annual[STRAT].iloc[:0]
@@ -212,7 +228,7 @@ with tab_risk:
                                      mode="none", fillcolor=c))
     fig.update_layout(height=320, margin=dict(l=10, r=10, t=30, b=10), yaxis_tickformat=".0%",
                       yaxis_range=[0, 1], legend=dict(orientation="h", y=1.1, x=0), plot_bgcolor="white")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, key=f"chart_weights_{st.session_state.view}")
 
 # ======================= Monte Carlo tab =======================
 with tab_mc:
@@ -220,9 +236,12 @@ with tab_mc:
     st.caption("As in the group notebook: yearly returns drawn from a normal distribution with the backtested "
                "average return and volatility (monthly × 12 and × √12), contributions at the start of each year.")
     a1, a2, a3 = st.columns(3)
-    contribution = a1.number_input("Yearly contribution ($)", 500, 50_000, 7_500, step=500)
-    start_age = a2.number_input("Starting age", 18, 60, 25)
-    retire_age = a3.number_input("Retirement age", int(start_age) + 5, 75, max(65, int(start_age) + 5))
+    contribution = a1.number_input("Yearly contribution ($)", 500, 50_000, step=500, key="contribution")
+    start_age = a2.number_input("Starting age", 18, 60, key="start_age")
+    retire_age = a3.number_input("Retirement age", 23, 75, key="retire_age")
+    if retire_age < start_age + 5:
+        st.warning("The retirement age must be at least 5 years after the starting age.")
+        st.stop()
     years = int(retire_age - start_age)
     inflation = 0.025
 
@@ -266,7 +285,7 @@ with tab_mc:
                       xaxis_title="Age", yaxis_title="Portfolio value (millions of USD, nominal)",
                       legend=dict(orientation="h", y=1.12, x=0), plot_bgcolor="white")
     fig.update_yaxes(gridcolor="#eceff3", tickprefix="$", ticksuffix="M")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, key=f"chart_mc_{st.session_state.view}")
     st.caption(f"{np.mean(final < det[-1]):.0%} of simulated lives end below the fixed-{mu_s:.1%} path: a few very "
                "good paths pull the average up. The model assumes independent, normal yearly returns, so it "
                "understates crashes and runs of bad years. Illustrations, not forecasts.")
