@@ -72,3 +72,39 @@ def test_reset_button_restores_the_group_strategy(offline_yfinance):
         assert widget(key=key).value == defaults[key], key
     # the text under the slider must agree with the slider
     assert any("80% VT · 20% AGG" in c.value for c in at.caption)
+
+
+def snapshot(at):
+    """Every number the user sees: metric cards, table, captions and the interpretation box."""
+    return {
+        "metrics": [(m.label, m.value, m.delta) for m in at.metric],
+        "table": at.dataframe[0].value.to_dict(),
+        "captions": [c.value for c in at.caption],
+        "text": [m.value for m in at.markdown],
+    }
+
+
+def test_reset_brings_back_every_number(offline_yfinance):
+    """After changing everything and pressing reset, the app must show exactly what it showed at the start."""
+    import datetime as dt
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    before = snapshot(at)
+
+    at.slider(key="equity").set_value(30)
+    at.radio(key="freq").set_value("Never (buy-and-hold)")
+    at.slider(key="tc").set_value(90)
+    at.date_input(key="start").set_value(dt.date(2012, 1, 31))
+    at.date_input(key="end").set_value(dt.date(2020, 12, 31))
+    at.number_input(key="contribution").set_value(20_000)
+    at.number_input(key="start_age").set_value(40)
+    at.number_input(key="retire_age").set_value(70)
+    at.run()
+    assert not at.exception, at.exception
+    assert snapshot(at) != before                     # the changes really changed the numbers
+
+    at.button[0].click().run()
+    assert not at.exception, at.exception
+    after = snapshot(at)
+    for part in before:
+        assert after[part] == before[part], part
